@@ -1,0 +1,403 @@
+---
+title: "Exercise 5"
+format: html
+editor: visual
+---
+
+```{r}
+#| echo: false
+
+library(tidyverse)
+library(mosaic)
+
+# importing dataset
+f <- "https://raw.githubusercontent.com/difiore/ada-datasets/main/IMDB-movies.csv"
+d <- read_csv(f, col_names = TRUE)
+head(d)
+
+d <- d |>
+  # filtering runtime and release year
+  filter(runtimeMinutes >= 60 & runtimeMinutes <= 180 & startYear >= 1920 & startYear <= 1979) |>
+  # adding column for decade released
+  mutate(decade = case_when(startYear >= 1920 & startYear <= 1929 ~ "20s", startYear >= 1930 & startYear <= 1939 ~ "30s", startYear >= 1940 & startYear <= 1949 ~ "40s", startYear >= 1950 & startYear <= 1959 ~ "50s", startYear >= 1960 & startYear <= 1969 ~ "60s", startYear >= 1970 & startYear <= 1979 ~ "70s"))
+
+# making histograms for runtime by decade
+p <- ggplot(data = d, aes(runtimeMinutes)) +
+  geom_histogram() +
+  facet_wrap(~ decade)
+p
+
+# creating dataframe for mean and standard deviation of runtime of movies by decade and how many movies there are per decade
+results <- d |> 
+  group_by(decade) |> 
+  summarise(mean = mean(runtimeMinutes), sd = sqrt(mean((runtimeMinutes - mean(runtimeMinutes))^2)), count = n())
+
+# generates a sample of size 100 movies for each decade
+samp_d <- d |> 
+  group_by(decade) |>
+  slice_sample(n = 100) |>
+  summarise(mean = mean(runtimeMinutes), sd = sd(runtimeMinutes))
+# adds a standard error column
+samp_d$se <- samp_d$sd/sqrt(100)
+# adds a column for the difference between the sample mean and standard deviation and the population mean and standard deviation
+samp_d$mean_diff <- samp_d$mean - results$mean
+samp_d$mean_diff
+samp_d$se_diff <- samp_d$se - (results$sd / sqrt(100))
+samp_d$se_diff
+
+# creates a sampling distribution of 1000 samples of size 100
+samp_dist_d <- do(1000) * d|>
+  group_by(decade) |>
+  slice_sample(n = 100) |>
+  summarise(bean = mean(runtimeMinutes), sd = sd(runtimeMinutes))
+# creates a df of the mean and standard deviation of the sampling distribution for each decade
+samp_dist_summary <- samp_dist_d |> 
+  group_by(decade) |> 
+  summarise(mean = mean(bean), se = sd(bean))
+#plots a histogram of the means in the sampling distribution by decade
+samp_dist_p <- ggplot(data = samp_dist_d, aes(bean)) +
+  geom_histogram() +
+  facet_wrap(~ decade)
+samp_dist_p # all normal
+# creates tibble containing three methods of estimating standard error
+se_comp <- tibble(samp_d$decade, samp_d$se, samp_dist_summary$se, (results$sd / sqrt(100)))
+se_comp
+```
+
+```{r}
+#| echo: false
+
+# importing data
+f <- "https://raw.githubusercontent.com/difiore/ada-datasets/main/zombies.csv"
+z <- read_csv(f, col_names = TRUE)
+
+# making a function to calculate population standard deviation
+pop_sd <- function(x) sqrt(mean((x - mean(x))^2))
+# creates tibble of population statistics for quantitative variables
+pop_z <- z |>
+  summarise(
+    height_mean = mean(height), height_sd = pop_sd(height),
+    weight_mean = mean(weight), weight_sd = pop_sd(weight),
+    age_mean = mean(age), age_sd = pop_sd(age),
+    zk_mean = mean(zombies_killed), zk_sd = pop_sd(zombies_killed),
+    edu_mean = mean(years_of_education), edu_sd = pop_sd(years_of_education)
+  )
+# graphing boxplots for quantitative variables by gender
+zp_height <- ggplot(data = z, aes(x = gender, y = height)) +
+  geom_boxplot()
+zp_height
+
+zp_weight <- ggplot(data = z, aes(x = gender, y = weight)) +
+  geom_boxplot()
+zp_weight
+
+zp_age <- ggplot(data = z, aes(x = gender, y = age)) +
+  geom_boxplot()
+zp_age
+
+zp_edu <- ggplot(data = z, aes(x = gender, y = years_of_education)) +
+  geom_boxplot()
+zp_edu
+
+zp_zk <- ggplot(data = z, aes(x = gender, y = zombies_killed)) +
+  geom_boxplot()
+zp_zk
+
+# plotting scatterplots of height and weight in relation to age colored by gender
+zp_scatter_height <- ggplot(data = z, aes(x = age, y = height, color = gender)) +
+  geom_point()
+zp_scatter_height # positive linear correlation between age and height with males being higher
+
+zp_scatter_weight <- ggplot(data = z, aes(x = age, y = weight, color = gender)) +
+  geom_point()
+zp_scatter_weight # no observable correlation between age and weight with males being higher
+
+# plotting histograms and Q-Q plots for each quantitative variable to test for normality
+zp_hist_height <- ggplot(z, aes(x = height)) +
+    geom_histogram()
+zp_hist_height
+
+zp_qq_height <- ggplot(z, aes(sample = height)) +
+  geom_qq() +
+  geom_qq_line(color = "red")
+zp_qq_height # height is normal
+
+zp_hist_weight <- ggplot(z, aes(x = weight)) +
+    geom_histogram()
+zp_hist_weight
+
+zp_qq_weight <- ggplot(z, aes(sample = weight)) +
+  geom_qq() +
+  geom_qq_line(color = "red")
+zp_qq_weight # weight is normal
+
+zp_hist_age <- ggplot(z, aes(x = age)) +
+    geom_histogram()
+zp_hist_height
+
+zp_qq_age <- ggplot(z, aes(sample = age)) +
+  geom_qq() +
+  geom_qq_line(color = "red")
+zp_qq_age # age is normal
+
+zp_hist_zk <- ggplot(z, aes(x = zombies_killed)) +
+    geom_histogram()
+zp_hist_zk
+
+zp_qq_zk <- ggplot(z, aes(sample = zombies_killed)) +
+  geom_qq() +
+  geom_qq_line(color = "red")
+zp_qq_zk # zombies killed is not normal
+
+zp_hist_edu <- ggplot(z, aes(x = years_of_education)) +
+    geom_histogram()
+zp_hist_edu
+
+zp_qq_edu <- ggplot(z, aes(sample = years_of_education)) +
+  geom_qq() +
+  geom_qq_line(color = "red")
+zp_qq_edu # years of education is not normal
+
+# creating a single sample of size 50
+z_samp <- slice_sample(z, n = 50, replace = FALSE)
+# creating a tibble to summarize statistics for the sample
+z_samp_summary <- z_samp |>
+  # had to use reframe instead of summarise to get it to run for some reason
+  # please don't judge how inefficient all my code is I know it's cringe
+  reframe(
+    height_mean   = mean(height),
+    height_sd     = sd(height),
+    height_se     = sd(height) / sqrt(nrow(z_samp)),
+    height_ci_lower = mean(height) - qnorm(0.025) * (sd(height) / sqrt(nrow(z_samp))),
+    height_ci_upper = mean(height) + qnorm(0.975) * (sd(height) / sqrt(nrow(z_samp))),
+    weight_mean   = mean(weight),
+    weight_sd     = sd(weight),
+    weight_se     = sd(weight) / sqrt(nrow(z_samp)),
+    weight_ci_lower = mean(weight) - qnorm(0.025) * (sd(weight) / sqrt(nrow(z_samp))),
+    weight_ci_upper = mean(weight) + qnorm(0.975) * (sd(weight) / sqrt(nrow(z_samp))),
+    age_mean      = mean(age),
+    age_sd        = sd(age),
+    age_se        = sd(age) / sqrt(nrow(z_samp)),
+    age_ci_lower  = mean(age) - qnorm(0.025) * (sd(age) / sqrt(nrow(z_samp))),
+    age_ci_upper  = mean(age) + qnorm(0.975) * (sd(age) / sqrt(nrow(z_samp))),
+    zk_mean     = mean(zombies_killed),
+    zk_sd       = sd(zombies_killed),
+    zk_se       = sd(zombies_killed) / sqrt(nrow(z_samp)),
+    zk_ci_lower = mean(zombies_killed) - qnorm(0.025) * (sd(zombies_killed) / sqrt(nrow(z_samp))),
+    zk_ci_upper = mean(zombies_killed) + qnorm(0.975) * (sd(zombies_killed) / sqrt(nrow(z_samp))),
+    edu_mean     = mean(years_of_education),
+    edu_sd       = sd(years_of_education),
+    edu_se       = sd(years_of_education) / sqrt(nrow(z_samp)),
+    edu_ci_lower = mean(years_of_education) - qnorm(0.025) * (sd(years_of_education) / sqrt(nrow(z_samp))),
+    edu_ci_upper = mean(years_of_education) + qnorm(0.975) * (sd(years_of_education) / sqrt(nrow(z_samp)))
+)
+# creating tibble for sampling distribution including original sample
+# I saw people online suggesting to use set seeds to include the original sample but we never covered that so I just hard coded it
+z_samp_dist <- tibble(
+  height_mean = mean(z_samp$height),
+  height_sd = sd(z_samp$height),
+  weight_mean = mean(z_samp$weight),
+  weight_sd = sd(z_samp$weight),
+  age_mean = mean(z_samp$age),
+  age_sd = sd(z_samp$age),
+  zk_mean = mean(z_samp$zombies_killed),
+  zk_sd = sd(z_samp$zombies_killed),
+  edu_mean = mean(z_samp$years_of_education),
+  edu_sd = sd(z_samp$years_of_education)
+)
+# generating the rest of the samples in the sampling distribution
+for (i in 1:199) {
+  x <- slice_sample(z, n = 50, replace = FALSE)
+  z_samp_dist <- z_samp_dist |>
+    add_row(
+      height_mean = mean(x$height),
+      height_sd = sd(x$height),
+      weight_mean = mean(x$weight),
+      weight_sd = sd(x$weight),
+      age_mean = mean(x$age),
+      age_sd = sd(x$age),
+      zk_mean = mean(x$zombies_killed),
+      zk_sd = sd(x$zombies_killed),
+      edu_mean = mean(x$years_of_education),
+      edu_sd = sd(x$years_of_education)
+    )
+}
+# summarizing the sampling distribution statistics
+z_samp_dist_summary <- tibble(
+  height_mean = mean(z_samp_dist$height_mean), 
+  height_sd = sd(z_samp_dist$height_mean),
+  weight_mean = mean(z_samp_dist$weight_mean), 
+  weight_sd = sd(z_samp_dist$weight_mean),
+  age_mean = mean(z_samp_dist$age_mean), 
+  age_sd = sd(z_samp_dist$age_mean),
+  zk_mean = mean(z_samp_dist$zk_mean), 
+  zk_sd = sd(z_samp_dist$zk_mean),
+  edu_mean = mean(z_samp_dist$edu_mean), 
+  edu_sd = sd(z_samp_dist$edu_mean)
+)
+
+# comparing sampling distribution sd and sample estimated se
+# this feels dumb and inefficient but I'm tired
+z_se_comp <- tibble(
+  variable = c("height", "weight", "age", "zombies_killed", "years_of_education"),
+  samp_dist_se = c(
+    z_samp_dist_summary$height_sd,
+    z_samp_dist_summary$weight_sd,
+    z_samp_dist_summary$age_sd,
+    z_samp_dist_summary$zk_sd,
+    z_samp_dist_summary$edu_sd
+  ),
+  samp_se = c(
+    z_samp_summary$height_se,
+    z_samp_summary$weight_se,
+    z_samp_summary$age_se,
+    z_samp_summary$zk_se,
+    z_samp_summary$edu_se
+  )
+)
+z_se_comp
+  
+# plotting histograms and Q-Q plots of the sampling distribution means to test for normality
+# all including zombies killed and education are now normal because CLM
+zp_dist_hist_height <- ggplot(z_samp_dist, aes(x = height_mean)) +
+    geom_histogram()
+zp_dist_hist_height
+
+zp_dist_qq_height <- ggplot(z_samp_dist, aes(sample = height_mean)) +
+  geom_qq() +
+  geom_qq_line(color = "red")
+zp_dist_qq_height
+
+zp_dist_hist_weight <- ggplot(z_samp_dist, aes(x = weight_mean)) +
+    geom_histogram()
+zp_dist_hist_weight
+
+zp_dist_qq_weight <- ggplot(z_samp_dist, aes(sample = weight_mean)) +
+  geom_qq() +
+  geom_qq_line(color = "red")
+zp_qq_weight
+
+zp_dist_hist_age <- ggplot(z_samp_dist, aes(x = age_mean)) +
+    geom_histogram()
+zp_dist_hist_height
+
+zp_dist_qq_age <- ggplot(z_samp_dist, aes(sample = age_mean)) +
+  geom_qq() +
+  geom_qq_line(color = "red")
+zp_dist_qq_age
+
+zp_dist_hist_zk <- ggplot(z_samp_dist, aes(x = zk_mean)) +
+    geom_histogram()
+zp_dist_hist_zk
+
+zp_dist_qq_zk <- ggplot(z_samp_dist, aes(sample = zk_mean)) +
+  geom_qq() +
+  geom_qq_line(color = "red")
+zp_dist_qq_zk
+
+zp_dist_hist_edu <- ggplot(z_samp_dist, aes(x = edu_mean)) +
+    geom_histogram()
+zp_dist_hist_edu
+
+zp_dist_qq_edu <- ggplot(z_samp_dist, aes(sample = edu_mean)) +
+  geom_qq() +
+  geom_qq_line(color = "red")
+zp_dist_qq_edu
+
+# calculating confidence intervals using the sampling distribution
+# all three CIs are compared at the end
+z_samp_dist_ci <- tibble(
+  variable = c("height", "weight", "age", "zombies_killed", "years_of_education"),
+  ci_lower = c(
+    quantile(z_samp_dist$height_mean, 0.025),
+    quantile(z_samp_dist$weight_mean, 0.025),
+    quantile(z_samp_dist$age_mean, 0.025),
+    quantile(z_samp_dist$zk_mean, 0.025),
+    quantile(z_samp_dist$edu_mean, 0.025)
+  ),
+  ci_upper = c(
+    quantile(z_samp_dist$height_mean, 0.975),
+    quantile(z_samp_dist$weight_mean, 0.975),
+    quantile(z_samp_dist$age_mean, 0.975),
+    quantile(z_samp_dist$zk_mean, 0.975),
+    quantile(z_samp_dist$edu_mean, 0.975)
+  )
+)
+
+# calculating confidence intervals using bootstrapping 
+n_boot <- 1000
+boot <- vector()
+n <- nrow(z_samp)
+for(i in 1:n_boot){
+  boot[[i]] <- mean(sample(z_samp$height, n, replace=TRUE))
+}
+height_ci_boot <- quantile(boot, probs = c(0.025,0.975))
+
+for(i in 1:n_boot){
+  boot[[i]] <- mean(sample(z_samp$weight, n, replace=TRUE))
+}
+weight_ci_boot <- quantile(boot, probs = c(0.025,0.975))
+
+for(i in 1:n_boot){
+  boot[[i]] <- mean(sample(z_samp$age, n, replace=TRUE))
+}
+age_ci_boot <- quantile(boot, probs = c(0.025,0.975))
+
+for(i in 1:n_boot){
+  boot[[i]] <- mean(sample(z_samp$zombies_killed, n, replace=TRUE))
+}
+zk_ci_boot <- quantile(boot, probs = c(0.025,0.975))
+
+for(i in 1:n_boot){
+  boot[[i]] <- mean(sample(z_samp$years_of_education, n, replace=TRUE))
+}
+edu_ci_boot <- quantile(boot, probs = c(0.025,0.975))
+
+# comparing confidence interval estimates
+z_ci_comp <- tibble(
+  variable = c("height", "weight", "age", "zombies_killed", "years_of_education"),
+  sample_lower = c(
+    z_samp_summary$height_ci_lower,
+    z_samp_summary$weight_ci_lower,
+    z_samp_summary$age_ci_lower,
+    z_samp_summary$zk_ci_lower,
+    z_samp_summary$edu_ci_lower
+  ),
+  sample_higher = c(
+    z_samp_summary$height_ci_upper,
+    z_samp_summary$weight_ci_upper,
+    z_samp_summary$age_ci_upper,
+    z_samp_summary$zk_ci_upper,
+    z_samp_summary$edu_ci_upper
+  ),
+  samp_dist_lower = c(
+    z_samp_dist_ci$ci_lower[1],
+    z_samp_dist_ci$ci_lower[2],
+    z_samp_dist_ci$ci_lower[3],
+    z_samp_dist_ci$ci_lower[4],
+    z_samp_dist_ci$ci_lower[5]
+  ),
+  samp_dist_higher = c(
+    z_samp_dist_ci$ci_upper[1],
+    z_samp_dist_ci$ci_upper[2],
+    z_samp_dist_ci$ci_upper[3],
+    z_samp_dist_ci$ci_upper[4],
+    z_samp_dist_ci$ci_upper[5]
+  ),
+  boot_lower = c(
+    height_ci_boot[1],
+    weight_ci_boot[1],
+    age_ci_boot[1],
+    zk_ci_boot[1],
+    edu_ci_boot[1]
+  ),
+  boot_higher = c(
+    height_ci_boot[2],
+    weight_ci_boot[2],
+    age_ci_boot[2],
+    zk_ci_boot[2],
+    edu_ci_boot[2]
+  )
+)
+z_ci_comp
+```
